@@ -126,11 +126,34 @@ avisa. O método `quadros` (um prompt por pose) continua disponível.
   Sumo-Sacerdote com hífen) e casamento por palavra inteira.
 - **Mais quadros que a coreografia** geram poses de transição em vez de
   repetir a última (o loop de andar/correr não trava mais).
-- **42 testes automatizados** (`python -m unittest discover -s tests -t .`),
+- **47 testes automatizados** (`python -m unittest discover -s tests -t .`),
   incluindo o fluxo completo com o Gemini simulado e o servidor MCP real.
 - Removidos: chaves de API (Gemini e Pollinations), interface Streamlit,
   `redact.py`, `.env` e o deploy em nuvem — tudo isso existia por causa das
   APIs.
+
+## 📥 Download sem janela: o vigia
+
+O navegador embutido do app do Claude abre a janela "Salvar como" a cada
+download, e a IA não a enxerga. Mas, enquanto ela espera, a imagem **inteira**
+já está gravada numa pasta temporária, que some quando a janela fecha. Ao
+preparar uma etapa, a ferramenta liga um **vigia** que, por 15 minutos, copia
+a cada 0,2 s todo download pendente que for imagem para
+`output/<job>/raw/capturados/`. O `import_gemini_result` usa essa cópia e
+depois desliga o vigia. A IA só avisa que você pode cancelar a janela.
+
+- Pastas vigiadas: `%APPDATA%\Claude\downloads-under-way\` (onde o app
+  guardava o download pendente em 17/12/2026) e `Downloads\*.tmp` (onde
+  guardava antes). Para outra pasta, use `SPRITE_FORGE_PENDING_DIRS`.
+- Só entram imagens completas (decodificadas por inteiro) e criadas depois da
+  preparação; a mesma imagem salva e capturada conta uma vez.
+- Pela linha de comando, rode `python cli.py vigiar <job_id>` em segundo
+  plano **antes** de clicar em Baixar.
+- Técnica aprendida na skill de Blender/VFX do projeto
+  [DefixioTilt](https://github.com/hod1212/DefixioTilt/tree/m3-motor)
+  (`docs/DOWNLOADS-E-IA.md`, item 7) e ajustada à pasta nova do app.
+- Testado ao vivo pelo servidor MCP: Algoz → Cyberpunk grau 6, capturado e
+  importado em 1 s, sem ninguém salvar o arquivo.
 
 ## 🌐 Fontes de sprites
 
@@ -161,6 +184,7 @@ baixar a imagem e chamar `import_sprite()`.
 | `SPRITE_FORGE_DOWNLOADS` | sua pasta Downloads | Onde o navegador salva as imagens do Gemini. |
 | `SPRITE_FORGE_OUTPUT` | `./output` | Jobs e resultados. |
 | `SPRITE_FORGE_DATA` | `./data` | Índice do site e sprites baixados. |
+| `SPRITE_FORGE_PENDING_DIRS` | `%APPDATA%\Claude\downloads-under-way` | Onde o navegador do app guarda o download pendente (separe várias com `;`). |
 
 ## 💻 Linha de comando (sem MCP)
 
@@ -171,6 +195,7 @@ terminal:
 python cli.py buscar "algoz"
 python cli.py baixar rp:7                # Knight (RagnaPlace)
 python cli.py estilizar <job_id> --estilo "Dark Fantasy" --grau 7 --quadro 0
+python cli.py vigiar <job_id> &          # em segundo plano, antes de clicar em Baixar
 python cli.py importar-resultado <job_id>
 python cli.py animar <job_id> --acao "Andar" --quadros 4
 python cli.py importar-resultado <job_id>
@@ -206,9 +231,8 @@ sprites/
 - A interface do gemini.google.com muda com frequência; o roteiro descreve
   *o que* fazer, com alternativas, em vez de depender de botões fixos.
 - O navegador embutido do app do Claude abre uma janela **"Salvar como"** a
-  cada download, e a IA não a vê: você confirma (pasta Downloads) e
-  `import_gemini_result` espera o arquivo por até 90 s. No Chrome com a
-  extensão Claude in Chrome o download costuma ir direto.
+  cada download. Você pode cancelá-la: a imagem já foi capturada (veja
+  "Download sem janela" acima).
 - A detecção automática de downloads pega as imagens salvas **depois** da
   preparação. Se você baixar outra imagem no meio, passe os caminhos em
   `paths`.

@@ -54,15 +54,21 @@ class TempDirs:
         self._tmp = tempfile.TemporaryDirectory()
         raiz = Path(self._tmp.name)
         self.data, self.output, self.downloads = raiz / "data", raiz / "output", raiz / "downloads"
-        for p in (self.data, self.output, self.downloads):
+        self.pending = raiz / "downloads-under-way"
+        for p in (self.data, self.output, self.downloads, self.pending):
             p.mkdir()
-        self._antigo = {k: os.environ.get(k) for k in ("SPRITE_FORGE_DATA", "SPRITE_FORGE_OUTPUT", "SPRITE_FORGE_DOWNLOADS")}
+        self._antigo = {k: os.environ.get(k) for k in (
+            "SPRITE_FORGE_DATA", "SPRITE_FORGE_OUTPUT", "SPRITE_FORGE_DOWNLOADS", "SPRITE_FORGE_PENDING_DIRS")}
+        os.environ["SPRITE_FORGE_PENDING_DIRS"] = str(self.pending)
         os.environ["SPRITE_FORGE_DATA"] = str(self.data)
         os.environ["SPRITE_FORGE_OUTPUT"] = str(self.output)
         os.environ["SPRITE_FORGE_DOWNLOADS"] = str(self.downloads)
         return self
 
     def __exit__(self, *exc):
+        from sprite_forge.jobs import stop_all_watches
+
+        stop_all_watches()
         for k, v in self._antigo.items():
             if v is None:
                 os.environ.pop(k, None)

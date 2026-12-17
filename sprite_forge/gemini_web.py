@@ -33,9 +33,14 @@ REGRAS_GERAIS = [
     "'Fazendo o download no tamanho original…'). Nao use captura de tela nem "
     "'Copiar': perdem resolucao ou nao chegam ao disco.",
     "Se o navegador abrir uma janela 'Salvar como' (o navegador embutido do app "
-    "do Claude faz isso; o Chrome normalmente nao), voce nao a ve: peca ao "
-    "usuario para salvar na pasta Downloads e chame import_gemini_result — ele "
-    "espera o arquivo aparecer.",
+    "do Claude faz isso a cada download; o Chrome normalmente nao), NAO peca ao "
+    "usuario para salvar: enquanto a janela espera, o navegador ja gravou a imagem "
+    "inteira numa pasta temporaria (a downloads-under-way do app, ou "
+    "Downloads\\<guid>.tmp em versoes antigas), e o vigia de downloads (ligado por "
+    "prepare_restyle/prepare_animation; na linha de comando, `cli.py vigiar "
+    "<job_id>` em segundo plano ANTES de clicar) copia esse arquivo. Chame "
+    "import_gemini_result e, depois, avise o usuario em uma frase que ele pode "
+    "cancelar a janela 'Salvar como'.",
     "Se o Gemini responder so' com texto, ou recusar, envie: 'Gere a imagem agora, "
     "sem explicacoes.' Se continuar recusando, ajuste o estilo ou as instrucoes "
     "extras e prepare de novo.",
@@ -51,8 +56,10 @@ def steps_single(job_id: str, arquivo: Path, prompt_file: Path, nova_conversa: b
         f"Cole o prompt (campo `prompt` desta resposta; copia em {prompt_file}) e envie.",
         "Espere a imagem aparecer (10 a 90 s).",
         "Baixe a imagem em tamanho original: menu '⋯' da imagem -> 'Baixar'.",
-        f"Chame import_gemini_result(job_id=\"{job_id}\") — o arquivo baixado e' "
-        "encontrado sozinho na pasta Downloads.",
+        f"Chame import_gemini_result(job_id=\"{job_id}\") — a imagem e' encontrada "
+        "sozinha (arquivo em Downloads ou copia que o vigia fez do download "
+        "pendente, mesmo com a janela 'Salvar como' aberta). Depois, avise o "
+        "usuario que ele pode cancelar essa janela.",
         "Confira a previa devolvida. Se nao ficou bom, gere de novo no Gemini "
         "(ou prepare de novo com outros parametros) e importe outra vez.",
     ]

@@ -17,11 +17,20 @@ from PIL import Image
 
 from . import gemini_web, imaging, prompts, ragnaplace, scraper
 from .keywords import normalize, translate_query
-from .jobs import ForgeError, Job, find_downloaded_images, list_jobs, load_job, new_job
+from .jobs import (
+    ForgeError, Job, capture_dir, find_downloaded_images, list_jobs, load_job, new_job,
+    start_watch, stop_watch,
+)
 
 Result = tuple[dict, bytes | None]  # (dados, previa_png)
 
 MIN_FRAMES, MAX_FRAMES = 1, 8
+CAPTURA_MSG = (
+    "Vigia de downloads ligado por 15 min: ao clicar em 'Baixar' no Gemini, a imagem e' "
+    "capturada do arquivo temporario mesmo com a janela 'Salvar como' aberta. Depois de "
+    "importar, avise o usuario que ele pode cancelar essa janela."
+)
+
 METODOS = {"prancha": "prancha", "board": "prancha", "strip": "prancha", "tira": "prancha",
            "quadros": "quadros", "frames": "quadros", "quadro a quadro": "quadros"}
 
@@ -233,6 +242,7 @@ def prepare_restyle(
                    "frame": frame, "custom_style": custom_style, "extra": extra_instructions},
     }
     job.save()
+    start_watch(job, job.meta["pending"]["prepared_at"])
     return {
         "job_id": job.id,
         "etapa": "reestilizar (Etapa 1)",
@@ -240,6 +250,7 @@ def prepare_restyle(
         "arquivo_para_anexar": str(arquivo),
         "prompt": prompt,
         "passos_no_gemini": gemini_web.steps_single(job.id, arquivo, prompt_file, nova_conversa=True),
+        "captura_automatica": CAPTURA_MSG,
     }
 
 
@@ -328,6 +339,7 @@ def prepare_animation(
 
     job.meta["pending"] = pending
     job.save()
+    start_watch(job, pending["prepared_at"])
     return {
         "job_id": job.id,
         "etapa": "animar (Etapa 2)",
@@ -337,6 +349,7 @@ def prepare_animation(
         "personagem": origem,
         "arquivo_para_anexar": str(arquivo),
         **resposta,
+        "captura_automatica": CAPTURA_MSG,
     }
 
 
@@ -353,7 +366,7 @@ def _resolve_result_files(job: Job, paths: list[str] | None, quantidade: int) ->
         if len(arquivos) != quantidade:
             raise ForgeError(f"Esta etapa espera {quantidade} imagem(ns); recebi {len(arquivos)}.")
         return arquivos
-    return find_downloaded_images(job.meta["pending"]["prepared_at"], quantidade)
+    return find_downloaded_images(job.meta["pending"]["prepared_at"], quantidade, capturados=capture_dir(job))
 
 
 def _archive_raw(job: Job, arquivos: list[Path], prefixo: str) -> list[Path]:
@@ -361,7 +374,11 @@ def _archive_raw(job: Job, arquivos: list[Path], prefixo: str) -> list[Path]:
     pasta.mkdir(exist_ok=True)
     copias = []
     for i, a in enumerate(arquivos, 1):
-        destino = pasta / f"{prefixo}_{int(time.time())}_{i:02d}{a.suffix.lower()}"
+        ext = a.suffix.lower()
+        if ext == ".img":  # copia do vigia: extensao pelo conteudo
+            with Image.open(a) as im:
+                ext = {"JPEG": ".jpg"}.get(im.format, f".{(im.format or 'png').lower()}")
+        destino = pasta / f"{prefixo}_{int(time.time())}_{i:02d}{ext}"
         shutil.copy2(a, destino)
         copias.append(destino)
     return copias
@@ -400,6 +417,7 @@ def import_gemini_result(
         job.meta.setdefault("restyles", []).append({**pending["params"], "raw": copias[0].name})
         job.meta["pending"] = None
         job.save()
+        stop_watch(job.id)
         return {
             "job_id": job.id,
             "personagem": str(job.path("character.png")),
@@ -465,6 +483,7 @@ def _finish_animation(job, pending, imagens, arquivos, ms_per_frame, columns, fu
     })
     job.meta["pending"] = None
     job.save()
+    stop_watch(job.id)
     dados = {
         "job_id": job.id,
         "acao": titulo,

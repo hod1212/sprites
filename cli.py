@@ -5,6 +5,7 @@ Util para testar e para IAs que so' tem acesso ao terminal.
     python cli.py buscar "algoz"
     python cli.py baixar rp:7
     python cli.py estilizar <job_id> --estilo "Dark Fantasy" --grau 7 --quadro 0
+    python cli.py vigiar <job_id> &          # em segundo plano, antes de clicar em Baixar
     python cli.py importar-resultado <job_id>
     python cli.py animar <job_id> --acao "Andar" --quadros 4
     python cli.py importar-resultado <job_id>
@@ -63,6 +64,10 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--colunas", type=int, default=0)
     s.add_argument("--manter-branco", action="store_true")
 
+    s = sub.add_parser("vigiar", help="captura o .tmp do download do Gemini (rode em segundo plano antes de clicar em Baixar)")
+    s.add_argument("job_id")
+    s.add_argument("--segundos", type=int, default=300)
+
     s = sub.add_parser("status", help="estado de um job (ou lista os recentes)")
     s.add_argument("job_id", nargs="?")
 
@@ -84,6 +89,22 @@ def main(argv: list[str] | None = None) -> int:
         from sprite_forge.mcp_server import main as serve
 
         serve()
+        return 0
+    if a.cmd == "vigiar":
+        import time
+
+        from sprite_forge.jobs import DownloadWatcher, capture_dir, load_job
+
+        try:
+            job = load_job(a.job_id)
+        except ForgeError as exc:
+            print(f"ERRO: {exc}", file=sys.stderr)
+            return 1
+        desde = (job.meta.get("pending") or {}).get("prepared_at") or time.time()
+        vigia = DownloadWatcher(capture_dir(job), desde, duracao=a.segundos)
+        print(f"Vigiando downloads por {a.segundos}s -> {capture_dir(job)}", flush=True)
+        vigia.run()
+        print("Fim da vigia.")
         return 0
     if a.cmd == "guia":
         print(GUIDE)
