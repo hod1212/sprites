@@ -1,15 +1,12 @@
-# Segredos
-.env
-
 # Dados gerados em tempo de execucao
 data/
 output/
+
+# Configuracao do MCP gerada pelo instalador (caminhos desta maquina)
+.mcp.json
 
 # Python
 __pycache__/
 *.pyc
 .venv/
 venv/
-
-# Streamlit
-.streamlit/secrets.toml
