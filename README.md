@@ -10,6 +10,8 @@ Servidor **MCP** (Model Context Protocol) que uma IA conecta para:
 3. **importar** o que o Gemini gerou: fundo removido, quadros fatiados, folha
    de sprites, GIF e ZIP prontos para o motor de jogo.
 
+![Baphomet Dark Fantasy, ataque de corte](docs/exemplos/baphomet_ataque_dark_fantasy.gif)
+
 **Não há chave de API.** A geração acontece no site do Gemini, operado pela
 própria IA no navegador dela (ex.: Claude in Chrome), já logado na sua conta.
 A ferramenta faz o trabalho de imagem; a IA faz o trabalho mecânico na
@@ -225,6 +227,12 @@ sprites/
 ├── data/                  # (gerada) índice + sprites baixados
 └── output/<job_id>/       # (gerada) sprite, entradas do Gemini, resultados
 ```
+
+## 🔬 Descobertas
+
+Tudo o que os testes ao vivo ensinaram sobre o Spriters Resource, o RagnaPlace,
+o Gemini web e o download sem janela está em
+[`docs/DESCOBERTAS.md`](docs/DESCOBERTAS.md). Atualize-o quando algo mudar.
 
 ## ⚠️ Limitações conhecidas
 
