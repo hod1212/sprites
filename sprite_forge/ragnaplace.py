@@ -185,28 +185,61 @@ def _fetch(session: requests.Session, ref: SpriteRef, action: int, frame: int) -
     raise RenderError(f"render.ragnaplace.com falhou para {ref.key} acao {action} quadro {frame}: {erro}")
 
 
-def fetch_action(session: requests.Session, ref: SpriteRef, action: int, max_frames: int = 30) -> list[Image.Image]:
+def _fetch_raw(session: requests.Session, ref: SpriteRef, action: int, max_frames: int = 30) -> list[bytes]:
     """
-    Quadros de uma acao, ate' o primeiro 404.
-
-    O jogo repete quadros para "segurar" uma pose; repetidos consecutivos sao
-    pulados. Movimentos de um quadro so' (ex.: morto) nunca dao 404 — o render
-    devolve a mesma imagem para qualquer indice —, entao 3 iguais seguidos
-    tambem encerram a acao.
+    Bytes dos quadros de uma acao, ate' o primeiro 404. Movimentos de um
+    quadro so' (ex.: morto de classe) nunca dao 404 — o render devolve a mesma
+    imagem para qualquer indice —, entao 3 iguais seguidos tambem encerram.
     """
-    quadros, anterior, iguais = [], None, 0
+    brutos, iguais = [], 0
     for f in range(max_frames):
         dados = _fetch(session, ref, action, f)
         if dados is None:
             break
-        if dados == anterior:
+        if brutos and dados == brutos[-1]:
             iguais += 1
             if iguais >= 2:
                 break
-            continue
-        anterior, iguais = dados, 0
-        quadros.append(Image.open(io.BytesIO(dados)).convert("RGBA"))
+        else:
+            iguais = 0
+        brutos.append(dados)
+    return brutos
+
+
+def _cut_fallback(sequencias: list[list[bytes]]) -> list[list[bytes]]:
+    """
+    Para monstros, o render nao da' 404 depois do ultimo quadro: devolve uma
+    sequencia "reserva" que e' IGUAL em todas as acoes (visto no Baphomet em
+    2026-12-17: a partir do 9o quadro, parado, andar e morto vinham
+    identicos). Corta cada acao no primeiro indice a partir do qual TODO o
+    resto dela e' igual ao resto de outra acao. Quadros em comum que depois
+    divergem (a morte comeca com os quadros do dano) sao preservados.
+    """
+    cortadas = []
+    for a, seq in enumerate(sequencias):
+        fim = len(seq)
+        for i in range(1, len(seq) - 1):
+            cauda = seq[i:]
+            if any(b != a and outra[i:] == cauda for b, outra in enumerate(sequencias)):
+                fim = i
+                break
+        cortadas.append(seq[:fim])
+    return cortadas
+
+
+def _decode(brutos: list[bytes]) -> list[Image.Image]:
+    """O jogo repete quadros para "segurar" uma pose: repetidos seguidos viram um so'."""
+    quadros, anterior = [], None
+    for dados in brutos:
+        if dados != anterior:
+            quadros.append(Image.open(io.BytesIO(dados)).convert("RGBA"))
+        anterior = dados
     return quadros
+
+
+def fetch_action(session: requests.Session, ref: SpriteRef, action: int, max_frames: int = 30) -> list[Image.Image]:
+    """Quadros (sem repeticoes seguidas) de uma acao isolada."""
+    return _decode(_fetch_raw(session, ref, action, max_frames))
 
 
 def build_sheet(
@@ -231,14 +264,19 @@ def build_sheet(
 
     sessao = requests.Session()
     sessao.headers["User-Agent"] = USER_AGENT
-    acoes = [tabela[m] * 8 + DIRECTIONS.index(direcao) for m in nomes]
+    # Com um movimento so', baixa outro como referencia para detectar a
+    # sequencia "reserva" (ver _cut_fallback); ele nao entra na folha.
+    extras = [m for m in tabela if m not in nomes][:1] if len(nomes) == 1 else []
+    acoes = [tabela[m] * 8 + DIRECTIONS.index(direcao) for m in [*nomes, *extras]]
     try:
         with ThreadPoolExecutor(max_workers=4) as pool:
-            linhas = list(pool.map(lambda a: fetch_action(sessao, ref, a), acoes))
+            brutos = list(pool.map(lambda a: _fetch_raw(sessao, ref, a), acoes))
     finally:
         sessao.close()
 
-    linhas = [(m, q) for m, q in zip(nomes, linhas) if q]
+    brutos = _cut_fallback(brutos)[: len(nomes)]
+    linhas = [(m, _decode(b)) for m, b in zip(nomes, brutos)]
+    linhas = [(m, q) for m, q in linhas if q]
     if not linhas:
         raise RenderError(
             f"Nenhum quadro encontrado para {ref.key} ({ref.name}). Confira o ID em "

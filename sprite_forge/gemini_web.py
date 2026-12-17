@@ -27,7 +27,14 @@ REGRAS_GERAIS = [
     "seu navegador e o caminho absoluto informado. A miniatura aparece na caixa "
     "de mensagem. Se nao houver input nenhum, peca ao usuario para arrastar o "
     "arquivo para o chat.",
+    "Depois de abrir uma conversa nova, espere a pagina carregar por completo "
+    "(a barra lateral com a lista de conversas aparece) antes de anexar: anexo "
+    "enviado antes disso se perde. A miniatura do anexo leva de 3 a 10 s para "
+    "surgir na caixa de mensagem; so' digite o prompt depois dela.",
     "Cole o prompt EXATAMENTE como foi entregue, sem resumir nem traduzir.",
+    "Envie com Enter e confira se a geracao comecou (o botao de enviar vira "
+    "'parar'). NAO clique nesse botao depois do Enter: se a geracao ja comecou, "
+    "o clique a interrompe ('Voce interrompeu a resposta').",
     "Para baixar o resultado: passe o mouse sobre a imagem gerada, abra o menu "
     "'⋯' no canto superior direito dela e clique em 'Baixar' (o Gemini avisa "
     "'Fazendo o download no tamanho original…'). Nao use captura de tela nem "

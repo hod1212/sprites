@@ -85,6 +85,33 @@ class DownloadTest(unittest.TestCase):
         self.assertEqual(len(quadros), 1)
         self.assertLessEqual(len(sess.pedidos), 4)
 
+    def test_corta_sequencia_reserva_de_monstro(self):
+        """Depois do ultimo quadro real, o render repete a MESMA sequencia em todas as acoes."""
+        # A reserva depende do INDICE do quadro (igual em todas as acoes) e vai ate' o limite.
+        reserva = [png((9, 9, 7 * k), largura=10 + k) for k in range(30)]
+        d0, d1, d2 = png((90, 0, 0)), png((91, 0, 0)), png((92, 0, 0))
+        proprios = {
+            1: [png((200, 0, 0)), png((180, 0, 0)), png((160, 0, 0))],      # parado: 3 + reserva
+            9: [png((0, 200, 0)), png((0, 180, 0)), png((0, 160, 0))],      # andar: 3 + reserva
+            25: [d0, d1, d2],                                                # dano: 3, depois 404
+            33: [d0, d1, d2, png((40, 40, 40)), png((30, 30, 30))],         # morto: comeca igual ao dano
+        }
+        quadros = {}
+        for acao, seq in proprios.items():
+            limite = 30 if acao in (1, 9) else len(seq)
+            for f in range(limite):
+                quadros[(acao, f)] = seq[f] if f < len(seq) else reserva[f]
+        orig = ragnaplace.requests.Session
+        ragnaplace.requests.Session = lambda: FakeSession(quadros)
+        try:
+            with TempDirs():
+                _, _, movimentos = ragnaplace.build_sheet(
+                    ragnaplace.SpriteRef(1039), "SW", ["parado", "andar", "dano", "morto"])
+        finally:
+            ragnaplace.requests.Session = orig
+        self.assertEqual({m: len(i) for m, i in movimentos.items()},
+                         {"parado": 3, "andar": 3, "dano": 3, "morto": 5})
+
     def test_cache_evita_pedir_de_novo(self):
         sess = FakeSession({(1, 0): png(), (1, 1): png((0, 90, 0))})
         with TempDirs():
