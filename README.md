@@ -246,11 +246,3 @@ o Gemini web e o download sem janela está em
   `paths`.
 - Gerações no Gemini variam: confira a prévia que a ferramenta devolve e gere
   de novo quando preciso.
-
-## ⚖️ Aviso legal
-
-Os sprites originais de Ragnarok Online são propriedade da **Gravity Co.,
-Ltd.**; os rips do Spriters Resource são disponibilizados para estudo. Use
-esta ferramenta para **estudo, prototipagem e inspiração**, e evite uso
-comercial de resultados claramente derivados de propriedade intelectual
-alheia sem orientação jurídica.
